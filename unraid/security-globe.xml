@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>security-globe</Name>
+  <Repository>ghcr.io/hflocki/security-globe:latest</Repository>
+  <Registry>https://github.com/hflocki/security-globe/pkgs/container/security-globe</Registry>
+  <Network>br0</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/hflocki/security-globe/issues</Support>
+  <Project>https://github.com/hflocki/security-globe</Project>
+  <Overview>World map (flat or 3D globe) of which countries your network talks to (AdGuard Home query log) and what your UniFi gateway blocked. Read-only. Inspired by UniFi Sonar.</Overview>
+  <Category>Network:Management Network:Other Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8088]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/hflocki/security-globe/main/unraid/security-globe.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/hflocki/security-globe/main/docs/icon.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <Config Name="Web port" Target="8088" Default="8088" Mode="tcp" Description="Port of the web page (only used on bridge networks)" Type="Port" Display="always" Required="true" Mask="false">8088</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/security-globe" Mode="rw" Description="Database and GeoIP files" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/security-globe</Config>
+  <Config Name="AdGuard URL" Target="ADGUARD_URL" Default="" Mode="" Description="Address of the AdGuard Home web interface, e.g. http://192.168.1.2 (add the port if not 80)" Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="AdGuard user" Target="ADGUARD_USER" Default="" Mode="" Description="AdGuard Home login" Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="AdGuard password" Target="ADGUARD_PASS" Default="" Mode="" Description="AdGuard Home password" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="UniFi URL" Target="UNIFI_URL" Default="" Mode="" Description="Optional: gateway address, e.g. https://192.168.1.1 (empty = no UniFi data)" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="UniFi API key" Target="UNIFI_API_KEY" Default="" Mode="" Description="Optional: local UniFi API key (Settings - Control Plane - Integrations)" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="UniFi site" Target="UNIFI_SITE" Default="default" Mode="" Description="UniFi site name" Type="Variable" Display="advanced" Required="false" Mask="false">default</Config>
+  <Config Name="Verify UniFi certificate" Target="UNIFI_VERIFY_TLS" Default="false" Mode="" Description="true only if the gateway has a valid certificate" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Home country" Target="HOME_COUNTRY" Default="DE" Mode="" Description="Where the arcs start (ISO code, e.g. DE, AT, CH, NL)" Type="Variable" Display="always" Required="true" Mask="false">DE</Config>
+  <Config Name="Language" Target="LANGUAGE" Default="" Mode="" Description="UI language (de, en). Empty = follow the browser" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Keep hours" Target="KEEP_HOURS" Default="48" Mode="" Description="How long data is kept" Type="Variable" Display="advanced" Required="false" Mask="false">48</Config>
+  <Config Name="Poll seconds" Target="POLL_SECONDS" Default="30" Mode="" Description="How often the AdGuard query log is read" Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
+</Container>
