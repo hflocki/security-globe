@@ -286,9 +286,12 @@
     $("#w-home").innerHTML = `<circle class="home-ring" cx="${home[0]}" cy="${home[1]}" r="7"/><circle class="home-dot" cx="${home[0]}" cy="${home[1]}" r="3"/>`;
     if (world.globe) {
       const G = window.WORLD_GEO, has = new Set(G.features.map((f) => f.id));
+      // countries the globe has no position for (e.g. EU, XK or reserved codes) would break its draw loop
+      const known = garcs.filter((a) => G.labels[a.cc]);
+      if (!G.labels[d.home]) known.length = 0;
       // the globe colours countries by "bytes"; use queries, and blocked-only countries stay rose
       world.globe.setData({ home: d.home, byCc: world.byCc, show: { out: world.show.ok || world.show.ag, in: false, blocked: world.show.blocked },
-        lvl, name: ccName, arcs: garcs,
+        lvl, name: ccName, arcs: known,
         dots: d.countries.filter((c) => c.cc !== d.home && G.labels[c.cc] && !has.has(c.cc)).map((c) => c.cc) });
     }
   }
