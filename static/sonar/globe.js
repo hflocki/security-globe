@@ -2,12 +2,12 @@
    Canvas + d3-geo (orthografische projectie). Wordt pas geladen als je de globe kiest.
    SonarGlobe.mount(host, { onHover(cc, x, y), onLeave(), onClick(cc) }) → globe met
    setData(data), pulse(dir, cc), setFocus(cc), zoomBy(f), zoomTo(cc), reset(), destroy(). */
-/* Modified for Security Globe: extra arc kind "ok" (green, outgoing), dashed outgoing "out" arcs. */
+/* Modified for Security Globe: extra arc kind "ok" (green, outgoing); "out" is orange and dashed (blocked by AdGuard). */
 (function () {
   "use strict";
-  const COL = { ok: "#48E0B4", out: "#39D8F4", in: "#9C84FF", blocked: "#FB7185", text: "#F3F7FC", border: "#090E18", land: "#1D2A3D" };
+  const COL = { ok: "#48E0B4", out: "#FFA62B", in: "#9C84FF", blocked: "#FB7185", text: "#F3F7FC", border: "#090E18", land: "#1D2A3D" };
   const LIFT = { ok: 0.9, out: 1, in: 0.8, blocked: 1.25 };   // verschillende hoogte zodat bogen niet samenvallen
-  const RGB = { ok: "72,224,180", out: "57,216,244", in: "156,132,255", blocked: "251,113,133" };
+  const RGB = { ok: "72,224,180", out: "255,166,43", in: "156,132,255", blocked: "251,113,133" };
   const SHIELD = 0.86;   // waar geblokkeerd verkeer op het schild vóór thuis stukloopt (deel van de boog)
   const RIPPLE = 750;    // ms: rimpeling of uiteenspatten na een live puls
   const seedOf = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 9973; };
@@ -260,7 +260,7 @@
           const s = screen({ ll: G.labels[cc], h: 1 }, rotf);
           if (!s.vis) continue;
           const c = by[cc];
-          ctx.fillStyle = c.out_n || c.in_n ? COL.out : COL.blocked;
+          ctx.fillStyle = c.ok_n ? COL.ok : c.out_n || c.in_n ? COL.out : COL.blocked;
           ctx.globalAlpha = st.focus === cc ? 1 : 0.85;
           ctx.beginPath(); ctx.arc(s.x, s.y, st.focus === cc ? 4.5 : 3.2, 0, 6.283); ctx.fill();
           ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.stroke();

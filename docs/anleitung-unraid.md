@@ -171,7 +171,7 @@ Die Farben auf der Karte:
 | Farbe | Bedeutung |
 |---|---|
 | Grün | Erlaubte Anfrage – AdGuard hat sie durchgelassen |
-| Türkis, gestrichelt | Von AdGuard blockierte Anfrage |
+| Orange, gestrichelt | Von AdGuard blockierte Anfrage |
 | Rot | Vom UniFi-Gateway blockierte Verbindung, ein- und ausgehend |
 
 Blockierte AdGuard-Anfragen haben keine echte Antwort (`0.0.0.0`). Damit sie trotzdem einem Land

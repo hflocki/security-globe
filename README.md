@@ -18,7 +18,7 @@ and **what your UniFi gateway blocked**.
 - **Allowed lookups (green):** from the AdGuard Home query log. The IP addresses in the DNS answers are
   mapped to a country with the free DB-IP Country Lite database. Arcs run from your home country to
   the country of the resolved address.
-- **Blocked by AdGuard (cyan, dashed):** lookups your DNS filter stopped. AdGuard answers these with
+- **Blocked by AdGuard (orange, dashed):** lookups your DNS filter stopped. AdGuard answers these with
   `0.0.0.0`, so Security Globe resolves the domain once via a public resolver (`BLOCKED_RESOLVER`,
   default `1.1.1.1`, cached for 6 h) to find out where it would have gone.
 - **Blocked by UniFi (rose):** connections your UniFi gateway refused (firewall, region blocking, IPS),
