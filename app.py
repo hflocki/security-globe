@@ -28,10 +28,16 @@ import maxminddb
 import requests
 
 # ---------------------------------------------------------------- configuration
-ADGUARD_URL = os.environ.get("ADGUARD_URL", "http://192.168.1.2").rstrip("/")
+def _url(value: str, scheme: str) -> str:
+    """Accept addresses without scheme (e.g. '192.168.1.2') and add the usual one."""
+    value = value.strip().rstrip("/")
+    return value if not value or "://" in value else f"{scheme}://{value}"
+
+
+ADGUARD_URL = _url(os.environ.get("ADGUARD_URL", "http://192.168.1.2"), "http")
 ADGUARD_USER = os.environ.get("ADGUARD_USER", "")
 ADGUARD_PASS = os.environ.get("ADGUARD_PASS", "")
-UNIFI_URL = os.environ.get("UNIFI_URL", "").rstrip("/")
+UNIFI_URL = _url(os.environ.get("UNIFI_URL", ""), "https")
 UNIFI_API_KEY = os.environ.get("UNIFI_API_KEY", "")
 UNIFI_SITE = os.environ.get("UNIFI_SITE", "default")
 UNIFI_VERIFY_TLS = os.environ.get("UNIFI_VERIFY_TLS", "false").lower() in ("1", "true", "yes")
