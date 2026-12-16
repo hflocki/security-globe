@@ -422,11 +422,12 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
         where += " AND client = ?"
         args.append(client)
     name = "COALESCE(MAX(client_name), client)"
-    cloud = f"(blocked = 0 AND asn IN ({','.join(str(a) for a in sorted(CLOUD_ASNS))}))"
+    # COALESCE: rows from before the ASN lookup have asn NULL, which would turn SUM() into NULL
+    cloud = f"(blocked = 0 AND COALESCE(asn, 0) IN ({','.join(str(a) for a in sorted(CLOUD_ASNS))}))"
 
     countries = {}
     for cc, n, ag, cl, dev in con.execute(
-            f"SELECT cc, COUNT(*), SUM(blocked), SUM({cloud}), COUNT(DISTINCT client) FROM queries "
+            f"SELECT cc, COUNT(*), COALESCE(SUM(blocked), 0), COALESCE(SUM({cloud}), 0), COUNT(DISTINCT client) FROM queries "
             f"WHERE {where} AND cc IS NOT NULL GROUP BY cc", args):
         countries[cc] = {"cc": cc, "out_n": n, "ok_n": n - ag - cl, "cloud_n": cl, "ag_n": ag, "in_n": 0,
                          "blocked_n": 0, "bytes": n, "devices": dev, "domains": [], "clients": []}
@@ -463,7 +464,7 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
                          "ORDER BY ts DESC LIMIT 40", (since,))]
 
     clients = [{"client": c, "name": nm, "n": n, "ag": ag, "countries": k} for c, nm, n, ag, k in con.execute(
-        f"SELECT client, {name}, COUNT(*), SUM(blocked), COUNT(DISTINCT cc) FROM queries WHERE {where} "
+        f"SELECT client, {name}, COUNT(*), COALESCE(SUM(blocked), 0), COUNT(DISTINCT cc) FROM queries WHERE {where} "
         f"GROUP BY client ORDER BY COUNT(*) DESC LIMIT 25", args)]
     domains = [{"name": d, "cc": cc, "n": n, "blocked": bool(ag), "cloud": bool(cl), "org": org}
                for d, cc, n, ag, cl, org in con.execute(
