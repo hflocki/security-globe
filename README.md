@@ -44,11 +44,18 @@ Everything is read-only: Security Globe never changes anything in AdGuard or Uni
 
 ### Unraid (template)
 
-1. *Docker → Template repositories* (bottom of the page): add
-   `https://github.com/hflocki/security-globe` and save.
-2. *Docker → Add Container → Template:* choose **security-globe**.
+1. In the Unraid terminal, download the template into your user templates:
+   ```bash
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-security-globe.xml \
+     https://raw.githubusercontent.com/hflocki/security-globe/main/unraid/security-globe.xml
+   ```
+2. Reload the Docker page → *Add Container* → *Template* → **security-globe** (under *User templates*).
 3. Set *Network Type* (`br0` with a fixed IP if AdGuard runs on `br0`, see [Networking](#networking)),
    fill in AdGuard and UniFi, *Apply*.
+4. Updates: *Docker → Check for Updates → Apply update* whenever a new version is released.
+
+Alternatively add `https://github.com/hflocki/security-globe` under *Docker → Template repositories*;
+Unraid doesn't always pick up single-template repositories, so the `wget` way is more reliable.
 
 Step-by-step guide for every field (German): [docs/anleitung-unraid.md](docs/anleitung-unraid.md).
 

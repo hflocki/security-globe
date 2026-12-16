@@ -73,14 +73,24 @@ besten eine Adresse außerhalb des DHCP-Bereichs wählen.
 
 ### Vorlage einmalig hinzufügen
 
-1. **Docker** öffnen, ganz nach unten scrollen zu **Template repositories**
-2. In eine neue Zeile eintragen: `https://github.com/hflocki/security-globe`
-3. **Save**
+Im Unraid-Terminal (oben rechts das `>_`-Symbol):
+
+```bash
+wget -O /boot/config/plugins/dockerMan/templates-user/my-security-globe.xml \
+  https://raw.githubusercontent.com/hflocki/security-globe/main/unraid/security-globe.xml
+```
+
+Damit liegt die Vorlage bei deinen eigenen Vorlagen (*User templates*) und bleibt auch nach einem
+Neustart erhalten (sie liegt auf dem USB-Stick).
+
+Alternativ kannst du unter **Docker → Template repositories** `https://github.com/hflocki/security-globe`
+eintragen. Unraid erkennt Repositories mit nur einer Vorlage aber nicht immer zuverlässig – der
+`wget`-Weg funktioniert immer.
 
 ### Container anlegen
 
 1. **Docker → Add Container**
-2. Bei **Template** unter *User templates* bzw. der Vorlagenliste **security-globe** wählen
+2. Docker-Seite neu laden, dann bei **Template** unter **User templates** den Eintrag **security-globe** wählen
 3. Felder ausfüllen:
 
 | Feld | Wert |
@@ -102,6 +112,11 @@ Die Seite öffnest du über das Container-Icon → **WebUI** oder direkt unter `
 ### Updates
 
 Unraid zeigt neue Versionen unter **Docker** an („update ready“) – **Apply update** reicht.
+Wird nichts angezeigt: unten auf **Check for Updates** klicken; notfalls in der Advanced View
+**force update** beim Container.
+
+Neue Versionen entstehen, wenn im Repository ein Tag wie `v1.0.2` gepusht wird – GitHub baut dann
+automatisch ein neues Image (siehe *Actions*).
 
 ## 6. Alternative: Docker Compose (aus dem Quellcode bauen)
 
