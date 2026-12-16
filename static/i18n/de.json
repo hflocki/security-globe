@@ -70,5 +70,7 @@
   "legend_adguard": "Blockiert (AdGuard): vom DNS-Filter gesperrt (gestrichelt)",
   "tt_allowed": "Erlaubt",
   "tt_ag": "Von AdGuard blockiert",
-  "n_ag_blocked": "{n} von AdGuard blockiert"
+  "n_ag_blocked": "{n} von AdGuard blockiert",
+  "open_adguard": "AdGuard öffnen",
+  "open_unifi": "UniFi öffnen"
 }

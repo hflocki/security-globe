@@ -46,6 +46,9 @@ UNIFI_VERIFY_TLS = os.environ.get("UNIFI_VERIFY_TLS", "false").lower() in ("1", 
 # Blocked lookups have no real answer (0.0.0.0); their domains are resolved here to place them on the map.
 # Use a public resolver, not AdGuard itself, or the answer would be blocked again. Empty = don't resolve.
 BLOCKED_RESOLVER = os.environ.get("BLOCKED_RESOLVER", "1.1.1.1").strip()
+# Links for the buttons in the header (default: the addresses above). Set to "-" to hide a button.
+ADGUARD_LINK = os.environ.get("ADGUARD_LINK", "").strip() or ADGUARD_URL
+UNIFI_LINK = os.environ.get("UNIFI_LINK", "").strip() or UNIFI_URL
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
 KEEP_HOURS = int(os.environ.get("KEEP_HOURS", "48"))
 PORT = int(os.environ.get("PORT", "8088"))
@@ -430,6 +433,8 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
         f"SELECT client, {name} FROM queries WHERE ts >= ? GROUP BY client ORDER BY COUNT(*) DESC", (since,))]
     return {"home": HOME_COUNTRY, "hours": hours,
             "unifi": bool(UNIFI_URL and UNIFI_API_KEY),
+            "links": {"adguard": "" if ADGUARD_LINK == "-" else ADGUARD_LINK,
+                      "unifi": "" if UNIFI_LINK == "-" else UNIFI_LINK},
             "totals": {"countries": len(countries), "queries": total, "blocked": blocked, "devices": devices,
                        "unknown": unknown, "blocks_in": blocks_in, "blocks_out": blocks_out},
             "recent_blocks": recent_blocks,

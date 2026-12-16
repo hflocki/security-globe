@@ -28,6 +28,8 @@
   <Config Name="Home country" Target="HOME_COUNTRY" Default="DE" Mode="" Description="Where the arcs start (ISO code, e.g. DE, AT, CH, NL)" Type="Variable" Display="always" Required="true" Mask="false">DE</Config>
   <Config Name="Language" Target="LANGUAGE" Default="" Mode="" Description="UI language (de, en). Empty = follow the browser" Type="Variable" Display="always" Required="false" Mask="false"/>
   <Config Name="Blocked resolver" Target="BLOCKED_RESOLVER" Default="1.1.1.1" Mode="" Description="Public DNS server to place AdGuard-blocked domains on the map. Empty = don't resolve" Type="Variable" Display="advanced" Required="false" Mask="false">1.1.1.1</Config>
+  <Config Name="AdGuard link" Target="ADGUARD_LINK" Default="" Mode="" Description="Link for the 'Open AdGuard' button. Empty = AdGuard URL, - = hide" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="UniFi link" Target="UNIFI_LINK" Default="" Mode="" Description="Link for the 'Open UniFi' button. Empty = UniFi URL, - = hide" Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Keep hours" Target="KEEP_HOURS" Default="48" Mode="" Description="How long data is kept" Type="Variable" Display="advanced" Required="false" Mask="false">48</Config>
   <Config Name="Poll seconds" Target="POLL_SECONDS" Default="30" Mode="" Description="How often the AdGuard query log is read" Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
 </Container>

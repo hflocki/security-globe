@@ -179,6 +179,8 @@ zugeordnet werden können, löst Security Globe die Domain einmal über einen ö
 auf (Feld *Blocked resolver*, Standard `1.1.1.1`) und merkt sich das Ergebnis 6 Stunden. Leer lassen,
 wenn du das nicht möchtest – dann erscheinen blockierte Anfragen nur in den Listen, nicht auf der Karte.
 
+- **AdGuard öffnen / UniFi öffnen** oben rechts – öffnen die jeweilige Weboberfläche in einem neuen Tab.
+  Ziel änderbar über *AdGuard link* / *UniFi link* in der Vorlage (erweiterte Ansicht), `-` blendet einen Knopf aus.
 - **Flach / Globus** oben rechts in der Kartenkarte
 - **Erlaubt / Blockiert (AdGuard) / Blockiert (UniFi)** – Bögen ein- und ausblenden
 - **Sprache**, **Alle Geräte** und **1 h … 48 h** oben rechts

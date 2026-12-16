@@ -94,6 +94,7 @@ Open `http://<host>:8088`.
 | `UNIFI_SITE` | `default` | UniFi site name |
 | `UNIFI_VERIFY_TLS` | `false` | Check the gateway certificate (it is usually self-signed) |
 | `BLOCKED_RESOLVER` | `1.1.1.1` | Public DNS server used to place AdGuard-blocked domains on the map. Empty = don't resolve |
+| `ADGUARD_LINK` / `UNIFI_LINK` | empty | Targets of the "Open AdGuard / Open UniFi" buttons. Empty = the URLs above, `-` = hide the button |
 | `HOME_COUNTRY` | `DE` | Where the arcs start (ISO 3166-1 alpha-2) |
 | `LANGUAGE` | empty | Default UI language (`de`, `en`, …). Empty = follow the browser |
 | `POLL_SECONDS` | `30` | How often the AdGuard query log is read |

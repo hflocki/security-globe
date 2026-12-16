@@ -70,5 +70,7 @@
   "legend_adguard": "Blocked (AdGuard): stopped by the DNS filter (dashed)",
   "tt_allowed": "Allowed",
   "tt_ag": "Blocked by AdGuard",
-  "n_ag_blocked": "{n} blocked by AdGuard"
+  "n_ag_blocked": "{n} blocked by AdGuard",
+  "open_adguard": "Open AdGuard",
+  "open_unifi": "Open UniFi"
 }
