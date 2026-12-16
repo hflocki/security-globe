@@ -18,6 +18,11 @@ and **what your UniFi gateway blocked**.
 - **Allowed lookups (green):** from the AdGuard Home query log. The IP addresses in the DNS answers are
   mapped to a country with the free DB-IP Country Lite database. Arcs run from your home country to
   the country of the resolved address.
+- **Cloud / CDN (violet):** allowed lookups whose address belongs to a big cloud or CDN network
+  (Amazon, Cloudflare, Google, Microsoft, Akamai, Fastly, Apple, Meta, Netflix …), detected by the
+  network's ASN from the free DB-IP ASN Lite database. For these, the country is often just a
+  nearby data centre or a test endpoint – not a sign of anything suspicious. Toggle them on and off
+  with their own button.
 - **Blocked by AdGuard (orange, dashed):** lookups your DNS filter stopped. AdGuard answers these with
   `0.0.0.0`, so Security Globe resolves the domain once via a public resolver (`BLOCKED_RESOLVER`,
   default `1.1.1.1`, cached for 6 h) to find out where it would have gone.
@@ -95,6 +100,8 @@ Open `http://<host>:8088`.
 | `UNIFI_VERIFY_TLS` | `false` | Check the gateway certificate (it is usually self-signed) |
 | `BLOCKED_RESOLVER` | `1.1.1.1` | Public DNS server used to place AdGuard-blocked domains on the map. Empty = don't resolve |
 | `ADGUARD_LINK` / `UNIFI_LINK` | empty | Targets of the "Open AdGuard / Open UniFi" buttons. Empty = the URLs above, `-` = hide the button |
+| `CLOUD_ASNS` | empty | Extra ASNs to treat as Cloud/CDN, comma separated (e.g. `24940,16276` for Hetzner, OVH). The big providers are built in |
+| `IGNORE_DOMAINS` | empty | Domains to leave out completely, comma separated, suffix match (e.g. `aws.dev,connectivitycheck.gstatic.com`) |
 | `HOME_COUNTRY` | `DE` | Where the arcs start (ISO 3166-1 alpha-2) |
 | `LANGUAGE` | empty | Default UI language (`de`, `en`, …). Empty = follow the browser |
 | `POLL_SECONDS` | `30` | How often the AdGuard query log is read |
@@ -175,7 +182,7 @@ locally only, for `KEEP_HOURS`, and the page has no login – don't expose it to
 - [UniFi Sonar](https://github.com/lexi1986/unifi-sonar) by lexi1986 – inspiration; page layout,
   flat world map and globe adapted from it (MIT, `static/sonar/LICENSE-unifi-sonar.txt`)
 - [d3-geo / d3-array](https://d3js.org) (ISC, `static/vendor/LICENSE-d3.txt`)
-- [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0)
+- [IP Geolocation by DB-IP](https://db-ip.com) – country and ASN databases (CC BY 4.0)
 - Country shapes: [Natural Earth](https://www.naturalearthdata.com) (public domain)
 
 ## License

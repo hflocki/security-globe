@@ -171,6 +171,7 @@ Die Farben auf der Karte:
 | Farbe | Bedeutung |
 |---|---|
 | Grün | Erlaubte Anfrage – AdGuard hat sie durchgelassen |
+| Lila | Erlaubte Anfrage an einen großen Cloud-/CDN-Anbieter (Amazon, Google, Cloudflare …) |
 | Orange, gestrichelt | Von AdGuard blockierte Anfrage |
 | Rot | Vom UniFi-Gateway blockierte Verbindung, ein- und ausgehend |
 
@@ -181,8 +182,26 @@ wenn du das nicht möchtest – dann erscheinen blockierte Anfragen nur in den L
 
 - **AdGuard öffnen / UniFi öffnen** oben rechts – öffnen die jeweilige Weboberfläche in einem neuen Tab.
   Ziel änderbar über *AdGuard link* / *UniFi link* in der Vorlage (erweiterte Ansicht), `-` blendet einen Knopf aus.
+### Cloud/CDN und Ignorierliste
+
+GeoIP zeigt bei großen Cloud-Anbietern oft nur ein nahes Rechenzentrum oder einen Testpunkt –
+`prod.diagnostic.networking.aws.dev` z. B. sind Verbindungstests von Amazon-Geräten, die absichtlich
+AWS-Standorte auf der ganzen Welt anfragen. Security Globe erkennt solche Netze am Netzbetreiber (ASN)
+und zeigt sie **lila** als *Cloud/CDN*. Mit dem Knopf *Cloud/CDN* blendest du sie aus und siehst nur
+noch die „echten“ Ziele.
+
+In der Vorlage (erweiterte Ansicht):
+
+- **Cloud ASNs** – weitere Netze als Cloud behandeln, z. B. `24940,16276` (Hetzner, OVH). Die großen
+  Anbieter sind schon eingebaut.
+- **Ignore domains** – Domains komplett weglassen, durch Komma getrennt, gilt auch für Subdomains:
+  z. B. `aws.dev,connectivitycheck.gstatic.com,captive.apple.com`
+
+Hinweis: Die Netzbetreiber-Zuordnung gilt für neu gesammelte Anfragen. Ältere Einträge (vor dem
+Update) zählen bis zum Ablauf von `KEEP_HOURS` noch als „Erlaubt“.
+
 - **Flach / Globus** oben rechts in der Kartenkarte
-- **Erlaubt / Blockiert (AdGuard) / Blockiert (UniFi)** – Bögen ein- und ausblenden
+- **Erlaubt / Cloud/CDN / Blockiert (AdGuard) / Blockiert (UniFi)** – Bögen ein- und ausblenden
 - **Sprache**, **Alle Geräte** und **1 h … 48 h** oben rechts
 - Über ein Land fahren zeigt Details, ein Klick in der Länderliste zoomt hin
 - Ziehen und Mausrad zum Verschieben und Zoomen

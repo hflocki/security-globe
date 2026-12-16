@@ -49,6 +49,26 @@ BLOCKED_RESOLVER = os.environ.get("BLOCKED_RESOLVER", "1.1.1.1").strip()
 # Links for the buttons in the header (default: the addresses above). Set to "-" to hide a button.
 ADGUARD_LINK = os.environ.get("ADGUARD_LINK", "").strip() or ADGUARD_URL
 UNIFI_LINK = os.environ.get("UNIFI_LINK", "").strip() or UNIFI_URL
+# Big cloud / CDN networks (ASNs). Their IPs say little about where a service "is", so allowed lookups
+# to them get their own category. CLOUD_ASNS adds more (comma separated), e.g. "24940,16276".
+DEFAULT_CLOUD_ASNS = {
+    16509, 14618, 8987,          # Amazon / AWS
+    13335, 209242,               # Cloudflare
+    15169, 396982, 36040, 19527, # Google
+    8075, 8068,                  # Microsoft / Azure
+    20940, 16625, 21342, 33905,  # Akamai
+    54113,                       # Fastly
+    714, 6185,                   # Apple
+    32934,                       # Meta
+    2906,                        # Netflix
+    13414,                       # Twitter / X
+    22822,                       # Limelight / Edgio
+    60068,                       # CDN77 / Datacamp
+    396986,                      # Bunny
+}
+CLOUD_ASNS = DEFAULT_CLOUD_ASNS | {int(x) for x in os.environ.get("CLOUD_ASNS", "").replace(" ", "").split(",") if x.isdigit()}
+# Domains to leave out of the map and lists entirely (suffix match), e.g. "aws.dev,connectivitycheck.gstatic.com"
+IGNORE_DOMAINS = [d.strip().lower().strip(".") for d in os.environ.get("IGNORE_DOMAINS", "").split(",") if d.strip()]
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
 KEEP_HOURS = int(os.environ.get("KEEP_HOURS", "48"))
 PORT = int(os.environ.get("PORT", "8088"))
@@ -59,6 +79,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 DB_PATH = DATA_DIR / "globe.db"
 GEO_PATH = DATA_DIR / "dbip-country-lite.mmdb"
+ASN_PATH = DATA_DIR / "dbip-asn-lite.mmdb"
 GEO_MAX_AGE_DAYS = 35
 SHAPES_PATH = DATA_DIR / "countries.geojson"
 SHAPES_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/"
@@ -76,24 +97,29 @@ def _month_candidates() -> list[str]:
     return [t.strftime("%Y-%m"), prev.strftime("%Y-%m")]
 
 
-def ensure_geo_db() -> None:
-    """Download the free DB-IP country database if missing or older than GEO_MAX_AGE_DAYS."""
-    if GEO_PATH.exists() and time.time() - GEO_PATH.stat().st_mtime < GEO_MAX_AGE_DAYS * 86400:
+def _download_dbip(kind: str, path: Path) -> None:
+    """Download a free DB-IP database (country-lite / asn-lite) if missing or older than GEO_MAX_AGE_DAYS."""
+    if path.exists() and time.time() - path.stat().st_mtime < GEO_MAX_AGE_DAYS * 86400:
         return
     for month in _month_candidates():
-        url = f"https://download.db-ip.com/free/dbip-country-lite-{month}.mmdb.gz"
+        url = f"https://download.db-ip.com/free/dbip-{kind}-lite-{month}.mmdb.gz"
         try:
             r = requests.get(url, timeout=60, stream=True)
             if r.status_code != 200:
                 continue
-            tmp = GEO_PATH.with_suffix(".tmp")
+            tmp = path.with_suffix(".tmp")
             with gzip.GzipFile(fileobj=r.raw) as gz, open(tmp, "wb") as f:
                 shutil.copyfileobj(gz, f)
-            tmp.replace(GEO_PATH)
-            log.info("GeoIP database updated (%s)", month)
+            tmp.replace(path)
+            log.info("DB-IP %s database updated (%s)", kind, month)
             return
         except requests.RequestException as e:
-            log.warning("GeoIP download failed: %s", e)
+            log.warning("DB-IP %s download failed: %s", kind, e)
+
+
+def ensure_geo_db() -> None:
+    _download_dbip("country", GEO_PATH)
+    _download_dbip("asn", ASN_PATH)
     if not GEO_PATH.exists():
         raise SystemExit("No GeoIP database available and download failed")
 
@@ -114,7 +140,8 @@ def ensure_shapes() -> None:
 class Geo:
     def __init__(self) -> None:
         self._reader = maxminddb.open_database(str(GEO_PATH))
-        self._loaded = GEO_PATH.stat().st_mtime
+        self._asn = maxminddb.open_database(str(ASN_PATH)) if ASN_PATH.exists() else None
+        self._loaded = (GEO_PATH.stat().st_mtime, ASN_PATH.stat().st_mtime if ASN_PATH.exists() else 0)
 
     def country(self, ip: str) -> str | None:
         try:
@@ -123,9 +150,21 @@ class Geo:
             return None
         return ((rec or {}).get("country") or {}).get("iso_code")
 
+    def asn(self, ip: str) -> tuple[int | None, str | None]:
+        if not self._asn:
+            return None, None
+        try:
+            rec = self._asn.get(ip) or {}
+        except ValueError:
+            return None, None
+        return rec.get("autonomous_system_number"), rec.get("autonomous_system_organization")
+
     def reload_if_changed(self) -> None:
-        if GEO_PATH.stat().st_mtime != self._loaded:
+        now = (GEO_PATH.stat().st_mtime, ASN_PATH.stat().st_mtime if ASN_PATH.exists() else 0)
+        if now != self._loaded:
             self._reader.close()
+            if self._asn:
+                self._asn.close()
             self.__init__()
 
 
@@ -146,6 +185,10 @@ def db_connect() -> sqlite3.Connection:
         );
         CREATE INDEX IF NOT EXISTS idx_blocks_ts ON blocks(ts);
     """)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(queries)")}
+    if "asn" not in cols:   # added in 1.1: network owner of the resolved address
+        con.execute("ALTER TABLE queries ADD COLUMN asn INTEGER")
+        con.execute("ALTER TABLE queries ADD COLUMN org TEXT")
     return con
 
 
@@ -252,6 +295,7 @@ def to_row(e: dict, geo: Geo, resolver: BlockedResolver | None = None) -> tuple:
         ip,
         geo.country(ip) if ip else None,
         blocked,
+        *(geo.asn(ip) if ip else (None, None)),
     )
 
 
@@ -270,7 +314,8 @@ def collector(con: sqlite3.Connection, lock: threading.Lock) -> None:
                 resolver.new_poll()
                 rows = [to_row(e, geo, resolver) for e in entries if e.get("time")]
                 with lock, con:
-                    con.executemany("INSERT INTO queries VALUES (?,?,?,?,?,?,?)", rows)
+                    con.executemany("INSERT INTO queries (ts, client, client_name, domain, ip, cc, blocked, asn, org) "
+                                    "VALUES (?,?,?,?,?,?,?,?,?)", rows)
                     set_state(con, "last_time", entries[-1]["time"])
                     con.execute("DELETE FROM queries WHERE ts < ?", (int(time.time()) - KEEP_HOURS * 3600,))
                 log.info("%d new queries", len(rows))
@@ -370,22 +415,26 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
     """
     since = int(time.time()) - hours * 3600
     where, args = "ts >= ?", [since]
+    for d in IGNORE_DOMAINS:   # suffix match: "aws.dev" hides aws.dev and *.aws.dev
+        where += " AND domain <> ? AND domain NOT LIKE ?"
+        args += [d, f"%.{d}"]
     if client:
         where += " AND client = ?"
         args.append(client)
     name = "COALESCE(MAX(client_name), client)"
+    cloud = f"(blocked = 0 AND asn IN ({','.join(str(a) for a in sorted(CLOUD_ASNS))}))"
 
     countries = {}
-    for cc, n, ag, dev in con.execute(
-            f"SELECT cc, COUNT(*), SUM(blocked), COUNT(DISTINCT client) FROM queries "
+    for cc, n, ag, cl, dev in con.execute(
+            f"SELECT cc, COUNT(*), SUM(blocked), SUM({cloud}), COUNT(DISTINCT client) FROM queries "
             f"WHERE {where} AND cc IS NOT NULL GROUP BY cc", args):
-        countries[cc] = {"cc": cc, "out_n": n, "ok_n": n - ag, "ag_n": ag, "in_n": 0, "blocked_n": 0,
-                         "bytes": n, "devices": dev, "domains": [], "clients": []}
-    for cc, dom, n, ag in con.execute(
-            f"SELECT cc, domain, COUNT(*) AS n, MAX(blocked) FROM queries WHERE {where} AND cc IS NOT NULL "
-            f"GROUP BY cc, domain ORDER BY n DESC", args):
+        countries[cc] = {"cc": cc, "out_n": n, "ok_n": n - ag - cl, "cloud_n": cl, "ag_n": ag, "in_n": 0,
+                         "blocked_n": 0, "bytes": n, "devices": dev, "domains": [], "clients": []}
+    for cc, dom, n, ag, cl, org in con.execute(
+            f"SELECT cc, domain, COUNT(*) AS n, MAX(blocked), MAX({cloud}), MAX(org) FROM queries "
+            f"WHERE {where} AND cc IS NOT NULL GROUP BY cc, domain ORDER BY n DESC", args):
         if len(countries[cc]["domains"]) < 10:
-            countries[cc]["domains"].append({"name": dom, "n": n, "blocked": bool(ag)})
+            countries[cc]["domains"].append({"name": dom, "n": n, "blocked": bool(ag), "cloud": bool(cl), "org": org})
     for cc, cl, nm, n in con.execute(
             f"SELECT cc, client, {name}, COUNT(*) AS n FROM queries WHERE {where} AND cc IS NOT NULL "
             f"GROUP BY cc, client ORDER BY n DESC", args):
@@ -400,7 +449,7 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
         blocks_by_cc.setdefault(cc, []).append({"dir": dirn, "port": port, "by": policy, "target": local,
                                                 "n": n, "sources": sources, "last": last})
     for cc, items in blocks_by_cc.items():
-        c = countries.setdefault(cc, {"cc": cc, "out_n": 0, "ok_n": 0, "ag_n": 0, "in_n": 0, "blocked_n": 0,
+        c = countries.setdefault(cc, {"cc": cc, "out_n": 0, "ok_n": 0, "cloud_n": 0, "ag_n": 0, "in_n": 0, "blocked_n": 0,
                                       "bytes": 0, "devices": 0, "domains": [], "clients": []})
         c["blocked_n"] = sum(i["n"] for i in items)
         c["blocked_in"] = sum(i["n"] for i in items if i["dir"] == "in")
@@ -416,18 +465,17 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
     clients = [{"client": c, "name": nm, "n": n, "ag": ag, "countries": k} for c, nm, n, ag, k in con.execute(
         f"SELECT client, {name}, COUNT(*), SUM(blocked), COUNT(DISTINCT cc) FROM queries WHERE {where} "
         f"GROUP BY client ORDER BY COUNT(*) DESC LIMIT 25", args)]
-    domains = [{"name": d, "cc": cc, "n": n, "blocked": bool(ag)} for d, cc, n, ag in con.execute(
-        f"SELECT domain, MAX(cc), COUNT(*), MAX(blocked) FROM queries WHERE {where} "
-        f"GROUP BY domain ORDER BY COUNT(*) DESC LIMIT 25", args)]
-    recent = [{"ts": ts, "name": nm or cl, "domain": d, "cc": cc, "blocked": bool(b)}
-              for ts, cl, nm, d, cc, b in con.execute(
-                  f"SELECT ts, client, client_name, domain, cc, blocked FROM queries WHERE {where} "
+    domains = [{"name": d, "cc": cc, "n": n, "blocked": bool(ag), "cloud": bool(cl), "org": org}
+               for d, cc, n, ag, cl, org in con.execute(
+                   f"SELECT domain, MAX(cc), COUNT(*), MAX(blocked), MAX({cloud}), MAX(org) FROM queries WHERE {where} "
+                   f"GROUP BY domain ORDER BY COUNT(*) DESC LIMIT 25", args)]
+    recent = [{"ts": ts, "name": nm or cl, "domain": d, "cc": cc, "blocked": bool(b), "cloud": bool(c), "org": org}
+              for ts, cl, nm, d, cc, b, c, org in con.execute(
+                  f"SELECT ts, client, client_name, domain, cc, blocked, {cloud}, org FROM queries WHERE {where} "
                   f"ORDER BY ts DESC LIMIT 40", args)]
-    all_args = [since] + ([client] if client else [])
-    all_where = "ts >= ?" + (" AND client = ?" if client else "")
-    total, blocked, devices = con.execute(
-        f"SELECT COUNT(*), COALESCE(SUM(blocked), 0), COUNT(DISTINCT client) FROM queries WHERE {all_where}",
-        all_args).fetchone()
+    total, blocked, cloud_total, devices = con.execute(
+        f"SELECT COUNT(*), COALESCE(SUM(blocked), 0), COALESCE(SUM({cloud}), 0), COUNT(DISTINCT client) "
+        f"FROM queries WHERE {where}", args).fetchone()
     unknown = con.execute(f"SELECT COUNT(*) FROM queries WHERE {where} AND cc IS NULL", args).fetchone()[0]
     all_clients = [{"client": c, "name": nm} for c, nm in con.execute(
         f"SELECT client, {name} FROM queries WHERE ts >= ? GROUP BY client ORDER BY COUNT(*) DESC", (since,))]
@@ -435,7 +483,7 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
             "unifi": bool(UNIFI_URL and UNIFI_API_KEY),
             "links": {"adguard": "" if ADGUARD_LINK == "-" else ADGUARD_LINK,
                       "unifi": "" if UNIFI_LINK == "-" else UNIFI_LINK},
-            "totals": {"countries": len(countries), "queries": total, "blocked": blocked, "devices": devices,
+            "totals": {"countries": len(countries), "queries": total, "blocked": blocked, "cloud": cloud_total, "devices": devices,
                        "unknown": unknown, "blocks_in": blocks_in, "blocks_out": blocks_out},
             "recent_blocks": recent_blocks,
             "countries": list(countries.values()), "clients": clients, "domains": domains, "recent": recent,

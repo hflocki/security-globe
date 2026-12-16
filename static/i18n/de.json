@@ -72,5 +72,9 @@
   "tt_ag": "Von AdGuard blockiert",
   "n_ag_blocked": "{n} von AdGuard blockiert",
   "open_adguard": "AdGuard öffnen",
-  "open_unifi": "UniFi öffnen"
+  "open_unifi": "UniFi öffnen",
+  "cloud_cdn": "Cloud/CDN",
+  "legend_cloud": "Cloud/CDN: erlaubt, aber an große Cloud-Anbieter (Amazon, Google, Cloudflare …) – Standort wenig aussagekräftig",
+  "tt_cloud": "Cloud/CDN",
+  "n_cloud": "{n} Cloud/CDN"
 }
