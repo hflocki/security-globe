@@ -27,6 +27,7 @@
   <Config Name="Verify UniFi certificate" Target="UNIFI_VERIFY_TLS" Default="false" Mode="" Description="true only if the gateway has a valid certificate" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
   <Config Name="Home country" Target="HOME_COUNTRY" Default="DE" Mode="" Description="Where the arcs start (ISO code, e.g. DE, AT, CH, NL)" Type="Variable" Display="always" Required="true" Mask="false">DE</Config>
   <Config Name="Language" Target="LANGUAGE" Default="" Mode="" Description="UI language (de, en). Empty = follow the browser" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Blocked resolver" Target="BLOCKED_RESOLVER" Default="1.1.1.1" Mode="" Description="Public DNS server to place AdGuard-blocked domains on the map. Empty = don't resolve" Type="Variable" Display="advanced" Required="false" Mask="false">1.1.1.1</Config>
   <Config Name="Keep hours" Target="KEEP_HOURS" Default="48" Mode="" Description="How long data is kept" Type="Variable" Display="advanced" Required="false" Mask="false">48</Config>
   <Config Name="Poll seconds" Target="POLL_SECONDS" Default="30" Mode="" Description="How often the AdGuard query log is read" Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
 </Container>

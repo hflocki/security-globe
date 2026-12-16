@@ -15,10 +15,13 @@ and **what your UniFi gateway blocked**.
 
 ## What it shows
 
-- **Lookups (cyan):** from the AdGuard Home query log. The IP addresses in the DNS answers are mapped
-  to a country with the free DB-IP Country Lite database. Arcs run from your home country to the
-  country of the resolved address.
-- **Blocked (rose):** connections your UniFi gateway refused (firewall, region blocking, IPS),
+- **Allowed lookups (green):** from the AdGuard Home query log. The IP addresses in the DNS answers are
+  mapped to a country with the free DB-IP Country Lite database. Arcs run from your home country to
+  the country of the resolved address.
+- **Blocked by AdGuard (cyan, dashed):** lookups your DNS filter stopped. AdGuard answers these with
+  `0.0.0.0`, so Security Globe resolves the domain once via a public resolver (`BLOCKED_RESOLVER`,
+  default `1.1.1.1`, cached for 6 h) to find out where it would have gone.
+- **Blocked by UniFi (rose):** connections your UniFi gateway refused (firewall, region blocking, IPS),
   incoming and outgoing, read from the gateway's traffic log. Optional.
 - KPIs, a country ranking, a live feed of lookups, top devices, top domains and a list of
   recent blocks. Time range 1–48 h, filter by device.
@@ -90,6 +93,7 @@ Open `http://<host>:8088`.
 | `UNIFI_API_KEY` | empty | Local UniFi API key |
 | `UNIFI_SITE` | `default` | UniFi site name |
 | `UNIFI_VERIFY_TLS` | `false` | Check the gateway certificate (it is usually self-signed) |
+| `BLOCKED_RESOLVER` | `1.1.1.1` | Public DNS server used to place AdGuard-blocked domains on the map. Empty = don't resolve |
 | `HOME_COUNTRY` | `DE` | Where the arcs start (ISO 3166-1 alpha-2) |
 | `LANGUAGE` | empty | Default UI language (`de`, `en`, …). Empty = follow the browser |
 | `POLL_SECONDS` | `30` | How often the AdGuard query log is read |

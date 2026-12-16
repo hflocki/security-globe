@@ -166,8 +166,21 @@ docker exec security-globe python -c "import urllib.request as u; print(u.urlope
 
 ## 8. Bedienung
 
+Die Farben auf der Karte:
+
+| Farbe | Bedeutung |
+|---|---|
+| Grün | Erlaubte Anfrage – AdGuard hat sie durchgelassen |
+| Türkis, gestrichelt | Von AdGuard blockierte Anfrage |
+| Rot | Vom UniFi-Gateway blockierte Verbindung, ein- und ausgehend |
+
+Blockierte AdGuard-Anfragen haben keine echte Antwort (`0.0.0.0`). Damit sie trotzdem einem Land
+zugeordnet werden können, löst Security Globe die Domain einmal über einen öffentlichen DNS-Server
+auf (Feld *Blocked resolver*, Standard `1.1.1.1`) und merkt sich das Ergebnis 6 Stunden. Leer lassen,
+wenn du das nicht möchtest – dann erscheinen blockierte Anfragen nur in den Listen, nicht auf der Karte.
+
 - **Flach / Globus** oben rechts in der Kartenkarte
-- **Anfragen / Blockiert (UniFi)** – Bögen ein- und ausblenden
+- **Erlaubt / Blockiert (AdGuard) / Blockiert (UniFi)** – Bögen ein- und ausblenden
 - **Sprache**, **Alle Geräte** und **1 h … 48 h** oben rechts
 - Über ein Land fahren zeigt Details, ein Klick in der Länderliste zoomt hin
 - Ziehen und Mausrad zum Verschieben und Zoomen

@@ -23,12 +23,12 @@
   };
   const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
   const meter = (pct) => `<div class="meter"><span style="width:${Math.min(100, Math.max(0, pct || 0))}%"></span></div>`;
-  const C = { cyan: "#39D8F4", violet: "#9C84FF", rose: "#FB7185" };
-  const DIR = () => ({ out: [t("lookups"), C.cyan], blocked: [t("blocked_unifi"), C.rose] });
+  const C = { green: "#48E0B4", cyan: "#39D8F4", violet: "#9C84FF", rose: "#FB7185" };
+  const DIR = () => ({ ok: [t("allowed"), C.green], ag: [t("blocked_adguard"), C.cyan], blocked: [t("blocked_unifi"), C.rose] });
   let dn = null;
   const ccName = (cc) => { try { return (cc && dn?.of(cc)) || cc || t("unknown"); } catch (e) { return cc; } };
 
-  const world = { hours: store.get("hours", 6), client: "", show: store.get("show", { out: true, blocked: true }),
+  const world = { hours: store.get("hours", 6), client: "", show: Object.assign({ ok: true, ag: true, blocked: true }, store.get("show2", {})),
                   mode: store.get("mode", "flat"), globe: null, data: null, byCc: {}, focus: null, view: null };
 
   function arcPath(a, b, kind) {
@@ -66,7 +66,8 @@
             <button data-z="reset" title="${t("whole_world")}">${icon("globe")}</button></div>
           <div class="tooltip" id="w-tip"></div>
         </div>
-        <div class="legend-row"><span><i class="sw" style="background:${C.cyan}"></i>${t("legend_lookups")}</span>
+        <div class="legend-row"><span><i class="sw" style="background:${C.green}"></i>${t("legend_allowed")}</span>
+          <span><i class="sw" style="background:${C.cyan}"></i>${t("legend_adguard")}</span>
           <span><i class="sw" style="background:${C.rose}"></i>${t("legend_blocked")}</span>
           <span>${t("legend_scale")}</span></div>
       </section>
@@ -90,7 +91,7 @@
     $("#w-lang").addEventListener("change", async (e) => { store.set("lang", e.target.value); await setLang(e.target.value); start(); });
     $("#w-show").addEventListener("click", (e) => {
       const b = e.target.closest("[data-k]"); if (!b) return;
-      world.show[b.dataset.k] = !world.show[b.dataset.k]; store.set("show", world.show);
+      world.show[b.dataset.k] = !world.show[b.dataset.k]; store.set("show2", world.show);
       b.setAttribute("aria-pressed", world.show[b.dataset.k]);
       render();
     });
@@ -114,10 +115,11 @@
     const tip = $("#w-tip"), map = $("#w-map"), c = world.byCc[cc];
     const row = (col, l, v) => (v ? `<div class="tt-row"><span><i class="sw" style="background:${col}"></i>${l}</span><b>${v}</b></div>` : "");
     tip.innerHTML = `<div class="tt-time">${esc(ccName(cc))}</div>
-      ${row(C.cyan, t("tt_lookups"), c.out_n ? `${nf(c.out_n)} × · ${t("n_devices", { n: nf(c.devices) })}` : "")}
+      ${row(C.green, t("tt_allowed"), c.ok_n ? `${nf(c.ok_n)} × · ${t("n_devices", { n: nf(c.devices) })}` : "")}
+      ${row(C.cyan, t("tt_ag"), c.ag_n ? `${nf(c.ag_n)} ×` : "")}
       ${row(C.rose, t("tt_blocked_in"), c.blocked_in ? `${nf(c.blocked_in)} ×` : "")}
       ${row(C.rose, t("tt_blocked_out"), c.blocked_out ? `${nf(c.blocked_out)} ×` : "")}
-      ${c.domains?.length ? `<div class="tt-list">${c.domains.slice(0, 4).map((d) => `<div>${esc(d.name)} <span class="muted">${nf(d.n)}×</span></div>`).join("")}</div>` : ""}
+      ${c.domains?.length ? `<div class="tt-list">${c.domains.slice(0, 4).map((d) => `<div><i class="sw" style="background:${d.blocked ? C.cyan : C.green}"></i> ${esc(d.name)} <span class="muted">${nf(d.n)}×</span></div>`).join("")}</div>` : ""}
       ${c.clients?.length ? `<div class="tt-list muted">${c.clients.slice(0, 3).map((x) => esc(x.name)).join(" · ")}</div>` : ""}
       ${c.blocked?.length ? `<div class="tt-list tt-blocked">${c.blocked.slice(0, 3).map((b) => `<div><div>${b.dir === "in" ? t("from_outside") : t("to_outside")} → ${esc(b.target || t("gateway"))}${b.port ? ` · ${t("port")} ${b.port}` : ""}</div>
         <div class="muted">${nf(b.n)}× · ${esc(b.by || "")}${b.sources > 1 ? ` · ${t("n_addresses", { n: b.sources })}` : ""}</div></div>`).join("")}</div>` : ""}`;
@@ -250,18 +252,21 @@
     const lvlB = (n) => Math.log10(1 + n) / Math.log10(1 + maxB);
     document.querySelectorAll("#w-map .land path").forEach((p) => {
       const c = world.byCc[p.dataset.cc];
-      const on = c && ((world.show.out && c.out_n) || (world.show.blocked && c.blocked_n));
-      p.style.fill = on && c.bytes && world.show.out ? `rgba(57, 216, 244, ${(0.12 + 0.5 * lvl(c.bytes)).toFixed(3)})` : on ? "rgba(251, 113, 133, 0.12)" : "";
+      const on = c && ((world.show.ok && c.ok_n) || (world.show.ag && c.ag_n) || (world.show.blocked && c.blocked_n));
+      p.style.fill = on && c.bytes && (world.show.ok || world.show.ag) ? `rgba(57, 216, 244, ${(0.12 + 0.5 * lvl(c.bytes)).toFixed(3)})` : on ? "rgba(251, 113, 133, 0.12)" : "";
       p.classList.toggle("home", p.dataset.cc === d.home);
     });
     const arcs = [], garcs = [];
     for (const c of d.countries) {
       const to = W.countries[c.cc]?.c;
       if (c.cc === d.home) continue;
-      if (world.show.out && c.out_n) {
-        const w = 0.6 + 2.4 * lvl(c.bytes);
-        if (to) arcs.push(`<path data-cc="${c.cc}" class="arc out" d="${arcPath(home, to, "out")}" style="stroke:${C.cyan};stroke-width:${w.toFixed(2)}"/>`);
-        garcs.push({ cc: c.cc, kind: "out", w: 0.8 + 2.6 * lvl(c.bytes) });
+      if (world.show.ok && c.ok_n) {
+        if (to) arcs.push(`<path data-cc="${c.cc}" class="arc out" d="${arcPath(home, to, "out")}" style="stroke:${C.green};stroke-width:${(0.6 + 2.4 * lvl(c.ok_n)).toFixed(2)}"/>`);
+        garcs.push({ cc: c.cc, kind: "ok", w: 0.8 + 2.6 * lvl(c.ok_n) });
+      }
+      if (world.show.ag && c.ag_n) {
+        if (to) arcs.push(`<path data-cc="${c.cc}" class="arc blocked" d="${arcPath(home, to, "in")}" style="stroke:${C.cyan};stroke-width:${(0.6 + 2.4 * lvl(c.ag_n)).toFixed(2)}"/>`);
+        garcs.push({ cc: c.cc, kind: "out", w: 0.8 + 2.6 * lvl(c.ag_n) });
       }
       if (world.show.blocked && c.blocked_n) {
         const w = 0.6 + 2.4 * lvlB(c.blocked_n);
@@ -272,13 +277,13 @@
     $("#w-arcs").innerHTML = arcs.join("");
     $("#w-marks").innerHTML = d.countries.filter((c) => W.countries[c.cc]?.c && !W.countries[c.cc].d && c.cc !== d.home).map((c) => {
       const [x, y] = W.countries[c.cc].c;
-      return `<circle class="cmark" data-cc="${c.cc}" cx="${x}" cy="${y}" style="fill:${c.out_n ? C.cyan : C.rose}"><title>${esc(ccName(c.cc))}</title></circle>`;
+      return `<circle class="cmark" data-cc="${c.cc}" cx="${x}" cy="${y}" style="fill:${c.ok_n ? C.green : c.ag_n ? C.cyan : C.rose}"><title>${esc(ccName(c.cc))}</title></circle>`;
     }).join("");
     $("#w-home").innerHTML = `<circle class="home-ring" cx="${home[0]}" cy="${home[1]}" r="7"/><circle class="home-dot" cx="${home[0]}" cy="${home[1]}" r="3"/>`;
     if (world.globe) {
       const G = window.WORLD_GEO, has = new Set(G.features.map((f) => f.id));
       // the globe colours countries by "bytes"; use queries, and blocked-only countries stay rose
-      world.globe.setData({ home: d.home, byCc: world.byCc, show: { out: world.show.out, in: false, blocked: world.show.blocked },
+      world.globe.setData({ home: d.home, byCc: world.byCc, show: { out: world.show.ok || world.show.ag, in: false, blocked: world.show.blocked },
         lvl, name: ccName, arcs: garcs,
         dots: d.countries.filter((c) => c.cc !== d.home && G.labels[c.cc] && !has.has(c.cc)).map((c) => c.cc) });
     }
@@ -291,16 +296,16 @@
     $("#w-cty-sub").textContent = `${t("n_countries", { n: cs.length })}${d.totals.unknown ? ` · ${t("n_without_country", { n: nf(d.totals.unknown) })}` : ""}`;
     $("#w-cty").innerHTML = cs.length ? cs.slice(0, 25).map((c) => `
       <div class="rank-row w-row" data-cc="${c.cc}" tabindex="0"><div class="rank-main"><div class="rank-name"><span class="cc">${esc(c.cc)}</span>${esc(ccName(c.cc))}${c.cc === d.home ? ` <span class="muted">(${t("home")})</span>` : ""}</div>
-        <div class="cell-sub">${[c.out_n ? t("n_lookups", { n: nf(c.out_n) }) : "", c.blocked_n ? `<span class="t-critical">${t("n_blocked", { n: nf(c.blocked_n) })}</span>` : ""].filter(Boolean).join(" · ")}${c.domains?.[0] ? ` · ${esc(c.domains[0].name)}` : ""}</div></div>
+        <div class="cell-sub">${[c.ok_n ? t("n_lookups", { n: nf(c.ok_n) }) : "", c.ag_n ? `<span style="color:${C.cyan}">${t("n_ag_blocked", { n: nf(c.ag_n) })}</span>` : "", c.blocked_n ? `<span class="t-critical">${t("n_blocked", { n: nf(c.blocked_n) })}</span>` : ""].filter(Boolean).join(" · ")}${c.domains?.[0] ? ` · ${esc(c.domains[0].name)}` : ""}</div></div>
         <div class="rank-bar">${meter(100 * (c.out_n + (c.blocked_n || 0)) / max)}</div><span class="num rank-n">${nf(c.out_n + (c.blocked_n || 0))}</span></div>`).join("")
       : `<div class="empty">${t("no_data_period")}</div>`;
-    $("#w-ticker").innerHTML = d.recent.length ? d.recent.map((r) => `<li><span class="muted num">${hhmm(r.ts)}</span><i class="sw" style="background:${C.cyan}"></i>
-      <span class="t-main">${esc(r.name)} → ${esc(r.domain)}</span><span class="t-cc">${esc(r.cc)}</span><span class="t-b muted"></span></li>`).join("") : `<li class="empty">${t("nothing_yet")}</li>`;
+    $("#w-ticker").innerHTML = d.recent.length ? d.recent.map((r) => `<li><span class="muted num">${hhmm(r.ts)}</span><i class="sw" style="background:${r.blocked ? C.cyan : C.green}"></i>
+      <span class="t-main">${esc(r.name)} → ${esc(r.domain)}</span><span class="t-cc">${esc(r.cc || "–")}</span><span class="t-b muted">${r.blocked ? "AdGuard" : ""}</span></li>`).join("") : `<li class="empty">${t("nothing_yet")}</li>`;
     const cmax = Math.max(1, ...d.clients.map((c) => c.n));
     $("#w-cli").innerHTML = d.clients.length ? d.clients.map((c) => `<div class="rank-row"><div class="rank-main"><div class="rank-name">${esc(c.name)}</div>
-      <div class="cell-sub">${t("n_lookups", { n: nf(c.n) })} · ${t("n_countries", { n: c.countries })}</div></div><div class="rank-bar">${meter(100 * c.n / cmax)}</div><span class="num rank-n">${nf(c.n)}</span></div>`).join("") : `<div class="empty">${t("none")}</div>`;
+      <div class="cell-sub">${t("n_lookups", { n: nf(c.n) })}${c.ag ? ` · <span style="color:${C.cyan}">${t("n_ag_blocked", { n: nf(c.ag) })}</span>` : ""} · ${t("n_countries", { n: c.countries })}</div></div><div class="rank-bar">${meter(100 * c.n / cmax)}</div><span class="num rank-n">${nf(c.n)}</span></div>`).join("") : `<div class="empty">${t("none")}</div>`;
     const dmax = Math.max(1, ...d.domains.map((x) => x.n));
-    $("#w-dom").innerHTML = d.domains.length ? d.domains.map((x) => `<div class="rank-row"><div class="rank-main"><div class="rank-name">${esc(x.name)}</div>
+    $("#w-dom").innerHTML = d.domains.length ? d.domains.map((x) => `<div class="rank-row"><div class="rank-main"><div class="rank-name"><i class="sw" style="background:${x.blocked ? C.cyan : C.green}"></i> ${esc(x.name)}</div>
       <div class="cell-sub">${x.cc ? `<span class="cc">${esc(x.cc)}</span>${esc(ccName(x.cc))}` : t("without_country")}</div></div><div class="rank-bar">${meter(100 * x.n / dmax)}</div><span class="num rank-n">${nf(x.n)}</span></div>`).join("") : `<div class="empty">${t("none")}</div>`;
     $("#w-blocks").innerHTML = d.recent_blocks.length ? d.recent_blocks.map((b) => `<li><span class="muted num">${hhmm(b.ts)}</span><i class="sw" style="background:${C.rose}"></i>
       <span class="t-main">${b.dir === "in" ? `${esc(b.ip)} → ${esc(b.target || t("gateway"))}` : `${esc(b.target)} → ${esc(b.ip)}`}${b.port ? ` · ${t("port")} ${b.port}` : ""} <span class="muted">${esc(b.by || "")}</span></span>

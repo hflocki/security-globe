@@ -2,11 +2,12 @@
    Canvas + d3-geo (orthografische projectie). Wordt pas geladen als je de globe kiest.
    SonarGlobe.mount(host, { onHover(cc, x, y), onLeave(), onClick(cc) }) → globe met
    setData(data), pulse(dir, cc), setFocus(cc), zoomBy(f), zoomTo(cc), reset(), destroy(). */
+/* Modified for Security Globe: extra arc kind "ok" (green, outgoing), dashed outgoing "out" arcs. */
 (function () {
   "use strict";
-  const COL = { out: "#39D8F4", in: "#9C84FF", blocked: "#FB7185", text: "#F3F7FC", border: "#090E18", land: "#1D2A3D" };
-  const LIFT = { out: 1, in: 0.8, blocked: 1.25 };   // verschillende hoogte zodat bogen niet samenvallen
-  const RGB = { out: "57,216,244", in: "156,132,255", blocked: "251,113,133" };
+  const COL = { ok: "#48E0B4", out: "#39D8F4", in: "#9C84FF", blocked: "#FB7185", text: "#F3F7FC", border: "#090E18", land: "#1D2A3D" };
+  const LIFT = { ok: 0.9, out: 1, in: 0.8, blocked: 1.25 };   // verschillende hoogte zodat bogen niet samenvallen
+  const RGB = { ok: "72,224,180", out: "57,216,244", in: "156,132,255", blocked: "251,113,133" };
   const SHIELD = 0.86;   // waar geblokkeerd verkeer op het schild vóór thuis stukloopt (deel van de boog)
   const RIPPLE = 750;    // ms: rimpeling of uiteenspatten na een live puls
   const seedOf = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 9973; };
@@ -217,7 +218,7 @@
         ctx.globalCompositeOperation = "lighter";   // licht telt op: gloed zonder grijze randen
         ctx.lineCap = "round"; ctx.lineJoin = "round";
         for (const a of D.arcs) {
-          const pts = a.pts || (a.pts = arcPoints(a.kind === "out" ? homeLL : G.labels[a.cc], a.kind === "out" ? G.labels[a.cc] : homeLL, a.kind));
+          const pts = a.pts || (a.pts = arcPoints(a.kind !== "in" && a.kind !== "blocked" ? homeLL : G.labels[a.cc], a.kind !== "in" && a.kind !== "blocked" ? G.labels[a.cc] : homeLL, a.kind));
           a.sp = pts && pts.map((p) => screen(p, rotf));   // de punten lopen altijd in de stroomrichting
           if (!a.sp) continue;
           const sp = a.sp, rgb = RGB[a.kind], k = st.focus && st.focus !== a.cc ? 0.25 : 1;
@@ -232,7 +233,7 @@
           const s0 = sp[0], s1 = sp[sp.length - 1], g = ctx.createLinearGradient(s0.x, s0.y, s1.x, s1.y);
           g.addColorStop(0, `rgba(${rgb},${(0.06 * k).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},${(0.5 * k).toFixed(3)})`);
           ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.8, a.w * 0.7);
-          if (a.kind === "blocked") { ctx.setLineDash([3, 6]); ctx.lineDashOffset = anim ? -t * 14 : 0; }
+          if (a.kind === "blocked" || a.kind === "out") { ctx.setLineDash([3, 6]); ctx.lineDashOffset = anim ? -t * 14 : 0; }
           ctx.stroke();
           ctx.setLineDash([]);
         }

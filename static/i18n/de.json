@@ -19,7 +19,7 @@
   "whole_world": "Ganze Welt",
   "world_map": "Weltkarte",
   "legend_lookups": "Anfragen: eigenes Gerät → Land der aufgelösten Adresse (AdGuard)",
-  "legend_blocked": "Blockiert: vom UniFi-Gateway abgewiesen, ein- und ausgehend",
+  "legend_blocked": "Blockiert (UniFi): vom Gateway abgewiesen, ein- und ausgehend",
   "legend_scale": "Farbe eines Landes: wie viele Anfragen; Dicke des Bogens: wie viel Verkehr",
   "countries": "Länder",
   "live": "Live",
@@ -63,5 +63,12 @@
   "unifi_off": "UniFi nicht verbunden.",
   "unknown": "Unbekannt",
   "gateway": "Gateway",
-  "credits": "Inspiriert von {sonar} (MIT) · Länder: {dbip} (CC BY 4.0) · Natural Earth"
+  "credits": "Inspiriert von {sonar} (MIT) · Länder: {dbip} (CC BY 4.0) · Natural Earth",
+  "allowed": "Erlaubt",
+  "blocked_adguard": "Blockiert (AdGuard)",
+  "legend_allowed": "Erlaubt: Anfrage durchgelassen → Land der aufgelösten Adresse",
+  "legend_adguard": "Blockiert (AdGuard): vom DNS-Filter gesperrt (gestrichelt)",
+  "tt_allowed": "Erlaubt",
+  "tt_ag": "Von AdGuard blockiert",
+  "n_ag_blocked": "{n} von AdGuard blockiert"
 }

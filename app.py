@@ -24,6 +24,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import dns.exception
+import dns.resolver
 import maxminddb
 import requests
 
@@ -41,6 +43,9 @@ UNIFI_URL = _url(os.environ.get("UNIFI_URL", ""), "https")
 UNIFI_API_KEY = os.environ.get("UNIFI_API_KEY", "")
 UNIFI_SITE = os.environ.get("UNIFI_SITE", "default")
 UNIFI_VERIFY_TLS = os.environ.get("UNIFI_VERIFY_TLS", "false").lower() in ("1", "true", "yes")
+# Blocked lookups have no real answer (0.0.0.0); their domains are resolved here to place them on the map.
+# Use a public resolver, not AdGuard itself, or the answer would be blocked again. Empty = don't resolve.
+BLOCKED_RESOLVER = os.environ.get("BLOCKED_RESOLVER", "1.1.1.1").strip()
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
 KEEP_HOURS = int(os.environ.get("KEEP_HOURS", "48"))
 PORT = int(os.environ.get("PORT", "8088"))
@@ -184,11 +189,58 @@ def fetch_new(session: requests.Session, last_time: str | None, max_pages: int =
     return list(reversed(out))
 
 
-def to_row(e: dict, geo: Geo) -> tuple:
+class BlockedResolver:
+    """Resolves domains of blocked lookups via a public resolver, with a cache and a per-poll budget."""
+    TTL = 6 * 3600
+    BUDGET = 150   # new lookups per poll, so a burst of blocked queries can't stall the collector
+
+    def __init__(self, server: str) -> None:
+        self.cache: dict[str, tuple[str | None, float]] = {}
+        self.budget = self.BUDGET
+        self.res = None
+        if server:
+            self.res = dns.resolver.Resolver(configure=False)
+            self.res.nameservers = [server]
+            self.res.lifetime = 2.0
+
+    def new_poll(self) -> None:
+        self.budget = self.BUDGET
+        if len(self.cache) > 20000:
+            self.cache.clear()
+
+    def ip(self, domain: str) -> str | None:
+        if not self.res or not domain:
+            return None
+        hit = self.cache.get(domain)
+        if hit and time.time() - hit[1] < self.TTL:
+            return hit[0]
+        if self.budget <= 0:
+            return None
+        self.budget -= 1
+        ip = None
+        try:
+            ans = self.res.resolve(domain, "A")
+            ip = next((r.address for r in ans if r.address != "0.0.0.0"), None)
+        except (dns.exception.DNSException, OSError):
+            pass
+        self.cache[domain] = (ip, time.time())
+        return ip
+
+
+def _real_ip(value: str | None) -> str | None:
+    return None if not value or value in ("0.0.0.0", "::") else value
+
+
+def to_row(e: dict, geo: Geo, resolver: BlockedResolver | None = None) -> tuple:
     q = e.get("question") or {}
     info = e.get("client_info") or {}
-    ip = next((a.get("value") for a in (e.get("answer") or []) if a.get("type") in ("A", "AAAA")), None)
+    ip = _real_ip(next((a.get("value") for a in (e.get("answer") or []) if a.get("type") in ("A", "AAAA")), None))
     blocked = 1 if str(e.get("reason", "")).startswith("Filtered") else 0
+    if blocked:
+        ip = _real_ip(next((a.get("value") for a in (e.get("original_answer") or [])
+                            if a.get("type") in ("A", "AAAA")), None))
+        if not ip and resolver:
+            ip = resolver.ip((q.get("name") or "").rstrip("."))
     return (
         int(parse_time(e["time"])),
         e.get("client"),
@@ -204,6 +256,7 @@ def collector(con: sqlite3.Connection, lock: threading.Lock) -> None:
     session = requests.Session()
     session.auth = (ADGUARD_USER, ADGUARD_PASS)
     geo = Geo()
+    resolver = BlockedResolver(BLOCKED_RESOLVER)
     last_geo_check = time.time()
     while True:
         try:
@@ -211,7 +264,8 @@ def collector(con: sqlite3.Connection, lock: threading.Lock) -> None:
                 last_time = get_state(con, "last_time")
             entries = fetch_new(session, last_time)
             if entries:
-                rows = [to_row(e, geo) for e in entries if e.get("time")]
+                resolver.new_poll()
+                rows = [to_row(e, geo, resolver) for e in entries if e.get("time")]
                 with lock, con:
                     con.executemany("INSERT INTO queries VALUES (?,?,?,?,?,?,?)", rows)
                     set_state(con, "last_time", entries[-1]["time"])
@@ -306,24 +360,29 @@ def summary(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
 
 
 def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
-    """Data for the world page: per country, per device, per domain and the latest lookups."""
+    """Data for the world page: per country, per device, per domain and the latest lookups.
+
+    out_n = all AdGuard lookups with a country (ok_n allowed + ag_n blocked by AdGuard),
+    blocked_n = connections blocked by the UniFi gateway.
+    """
     since = int(time.time()) - hours * 3600
-    where, args = "ts >= ? AND blocked = 0", [since]
+    where, args = "ts >= ?", [since]
     if client:
         where += " AND client = ?"
         args.append(client)
     name = "COALESCE(MAX(client_name), client)"
 
     countries = {}
-    for cc, n, dev in con.execute(
-            f"SELECT cc, COUNT(*), COUNT(DISTINCT client) FROM queries WHERE {where} AND cc IS NOT NULL GROUP BY cc", args):
-        countries[cc] = {"cc": cc, "out_n": n, "in_n": 0, "blocked_n": 0, "bytes": n, "devices": dev,
-                         "domains": [], "clients": []}
-    for cc, dom, n in con.execute(
-            f"SELECT cc, domain, COUNT(*) AS n FROM queries WHERE {where} AND cc IS NOT NULL "
+    for cc, n, ag, dev in con.execute(
+            f"SELECT cc, COUNT(*), SUM(blocked), COUNT(DISTINCT client) FROM queries "
+            f"WHERE {where} AND cc IS NOT NULL GROUP BY cc", args):
+        countries[cc] = {"cc": cc, "out_n": n, "ok_n": n - ag, "ag_n": ag, "in_n": 0, "blocked_n": 0,
+                         "bytes": n, "devices": dev, "domains": [], "clients": []}
+    for cc, dom, n, ag in con.execute(
+            f"SELECT cc, domain, COUNT(*) AS n, MAX(blocked) FROM queries WHERE {where} AND cc IS NOT NULL "
             f"GROUP BY cc, domain ORDER BY n DESC", args):
         if len(countries[cc]["domains"]) < 10:
-            countries[cc]["domains"].append({"name": dom, "n": n})
+            countries[cc]["domains"].append({"name": dom, "n": n, "blocked": bool(ag)})
     for cc, cl, nm, n in con.execute(
             f"SELECT cc, client, {name}, COUNT(*) AS n FROM queries WHERE {where} AND cc IS NOT NULL "
             f"GROUP BY cc, client ORDER BY n DESC", args):
@@ -338,8 +397,8 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
         blocks_by_cc.setdefault(cc, []).append({"dir": dirn, "port": port, "by": policy, "target": local,
                                                 "n": n, "sources": sources, "last": last})
     for cc, items in blocks_by_cc.items():
-        c = countries.setdefault(cc, {"cc": cc, "out_n": 0, "in_n": 0, "blocked_n": 0, "bytes": 0, "devices": 0,
-                                      "domains": [], "clients": []})
+        c = countries.setdefault(cc, {"cc": cc, "out_n": 0, "ok_n": 0, "ag_n": 0, "in_n": 0, "blocked_n": 0,
+                                      "bytes": 0, "devices": 0, "domains": [], "clients": []})
         c["blocked_n"] = sum(i["n"] for i in items)
         c["blocked_in"] = sum(i["n"] for i in items if i["dir"] == "in")
         c["blocked_out"] = c["blocked_n"] - c["blocked_in"]
@@ -351,14 +410,16 @@ def world(con: sqlite3.Connection, hours: int, client: str | None) -> dict:
                          "SELECT ts, dir, cc, local, policy, port, remote_ip FROM blocks WHERE ts >= ? "
                          "ORDER BY ts DESC LIMIT 40", (since,))]
 
-    clients = [{"client": c, "name": nm, "n": n, "countries": k} for c, nm, n, k in con.execute(
-        f"SELECT client, {name}, COUNT(*), COUNT(DISTINCT cc) FROM queries WHERE {where} "
+    clients = [{"client": c, "name": nm, "n": n, "ag": ag, "countries": k} for c, nm, n, ag, k in con.execute(
+        f"SELECT client, {name}, COUNT(*), SUM(blocked), COUNT(DISTINCT cc) FROM queries WHERE {where} "
         f"GROUP BY client ORDER BY COUNT(*) DESC LIMIT 25", args)]
-    domains = [{"name": d, "cc": cc, "n": n} for d, cc, n in con.execute(
-        f"SELECT domain, MAX(cc), COUNT(*) FROM queries WHERE {where} GROUP BY domain ORDER BY COUNT(*) DESC LIMIT 25", args)]
-    recent = [{"ts": ts, "name": nm or cl, "domain": d, "cc": cc} for ts, cl, nm, d, cc in con.execute(
-        f"SELECT ts, client, client_name, domain, cc FROM queries WHERE {where} AND cc IS NOT NULL "
-        f"ORDER BY ts DESC LIMIT 40", args)]
+    domains = [{"name": d, "cc": cc, "n": n, "blocked": bool(ag)} for d, cc, n, ag in con.execute(
+        f"SELECT domain, MAX(cc), COUNT(*), MAX(blocked) FROM queries WHERE {where} "
+        f"GROUP BY domain ORDER BY COUNT(*) DESC LIMIT 25", args)]
+    recent = [{"ts": ts, "name": nm or cl, "domain": d, "cc": cc, "blocked": bool(b)}
+              for ts, cl, nm, d, cc, b in con.execute(
+                  f"SELECT ts, client, client_name, domain, cc, blocked FROM queries WHERE {where} "
+                  f"ORDER BY ts DESC LIMIT 40", args)]
     all_args = [since] + ([client] if client else [])
     all_where = "ts >= ?" + (" AND client = ?" if client else "")
     total, blocked, devices = con.execute(

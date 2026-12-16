@@ -19,7 +19,7 @@
   "whole_world": "Whole world",
   "world_map": "World map",
   "legend_lookups": "Lookups: own device → country of the resolved address (AdGuard)",
-  "legend_blocked": "Blocked: refused by the UniFi gateway, incoming and outgoing",
+  "legend_blocked": "Blocked (UniFi): refused by the gateway, incoming and outgoing",
   "legend_scale": "Colour of a country: how many lookups; thickness of the arc: how much traffic",
   "countries": "Countries",
   "live": "Live",
@@ -63,5 +63,12 @@
   "unifi_off": "UniFi not connected.",
   "unknown": "Unknown",
   "gateway": "Gateway",
-  "credits": "Inspired by {sonar} (MIT) · Countries: {dbip} (CC BY 4.0) · Natural Earth"
+  "credits": "Inspired by {sonar} (MIT) · Countries: {dbip} (CC BY 4.0) · Natural Earth",
+  "allowed": "Allowed",
+  "blocked_adguard": "Blocked (AdGuard)",
+  "legend_allowed": "Allowed: lookup let through → country of the resolved address",
+  "legend_adguard": "Blocked (AdGuard): stopped by the DNS filter (dashed)",
+  "tt_allowed": "Allowed",
+  "tt_ag": "Blocked by AdGuard",
+  "n_ag_blocked": "{n} blocked by AdGuard"
 }
