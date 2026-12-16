@@ -1,0 +1,18 @@
+# Variant for Unraid when AdGuard Home runs on br0 with its own IP.
+# Containers on the default bridge can't reach br0 addresses on the same host,
+# so this container gets its own IP on br0 as well.
+services:
+  security-globe:
+    build: .
+    container_name: security-globe
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      br0:
+        ipv4_address: 192.168.1.10   # a free address in your LAN, outside the DHCP range
+
+networks:
+  br0:
+    external: true
